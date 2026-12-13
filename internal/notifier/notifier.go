@@ -59,13 +59,13 @@ func NewNtfyNotifier(topicOrURL string) *NtfyNotifier {
 }
 
 func (n *NtfyNotifier) Send(ctx context.Context, m monitor.Monitor, _ monitor.State, res monitor.CheckResult) error {
-	title := fmt.Sprintf("[ALERT] %s", m.Name)
+	title := fmt.Sprintf("Toot toot! %s", m.Name)
 	priority := "high"
-	tags := "rotating_light"
+	tags := "penguin,rotating_light"
 	if res.OK {
-		title = fmt.Sprintf("[OK] %s", m.Name)
+		title = fmt.Sprintf("All clear: %s", m.Name)
 		priority = "default"
-		tags = "white_check_mark"
+		tags = "penguin,white_check_mark"
 	}
 
 	detail := res.Value

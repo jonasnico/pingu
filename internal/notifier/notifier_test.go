@@ -34,7 +34,7 @@ func TestNtfyNotifierSend(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Send returned error: %v", err)
 	}
-	if gotTitle != "[ALERT] Strategy (MSTR) ±5%" {
+	if gotTitle != "Toot toot! Strategy (MSTR) ±5%" {
 		t.Fatalf("got title %q", gotTitle)
 	}
 	if gotPriority != "high" {

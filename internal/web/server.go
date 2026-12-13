@@ -177,11 +177,11 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleTestNotify(w http.ResponseWriter, r *http.Request) {
 	err := s.notifier.Send(r.Context(), monitor.Monitor{
-		Name: "WebWatcher test",
+		Name: "Pingu",
 		URL:  "http://" + r.Host,
 	}, monitor.StateOK, monitor.CheckResult{
 		OK:    false,
-		Value: "Test notification from WebWatcher",
+		Value: "Toot toot! Pingu is awake and watching.",
 	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err != nil {

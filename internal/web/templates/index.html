@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>WebWatcher</title>
+  <title>Pingu</title>
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
@@ -25,11 +25,13 @@
 </head>
 <body>
   <header>
-    <h1>WebWatcher</h1>
+    <div>
+      <h1 style="margin: 0;">🐧 Pingu</h1>
+      <span class="muted">Toot toot! Watching your web &middot; refreshes every 15s</span>
+    </div>
     <div class="actions" style="align-items: center;">
       <span id="test-alert-status"></span>
-      <button hx-post="/notify/test" hx-target="#test-alert-status" hx-swap="innerHTML">Test alert</button>
-      <span class="muted">Auto-refreshes every 15s</span>
+      <button hx-post="/notify/test" hx-target="#test-alert-status" hx-swap="innerHTML">Toot toot! (Test)</button>
     </div>
   </header>
 

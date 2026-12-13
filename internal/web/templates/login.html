@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in – WebWatcher</title>
+  <title>Sign in – Pingu</title>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
     body { max-width: 360px; margin: 15vh auto; padding: 0 1rem; line-height: 1.5; }
@@ -14,7 +14,8 @@
   </style>
 </head>
 <body>
-  <h1>WebWatcher</h1>
+  <h1 style="margin-bottom: 0.25rem;">🐧 Pingu</h1>
+  <p style="margin-top: 0; opacity: 0.7; font-size: 0.9rem;">Toot toot! Sign in to check your watches.</p>
   {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
   <form method="post" action="/login">
     <input name="password" type="password" placeholder="Password" autocomplete="current-password" autofocus required>
