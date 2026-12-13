@@ -72,7 +72,11 @@ func (n *NtfyNotifier) Send(ctx context.Context, m monitor.Monitor, _ monitor.St
 	if res.Error != "" {
 		detail = res.Error
 	}
-	body := fmt.Sprintf("%s\n%s", detail, m.URL)
+	link := res.Link
+	if link == "" {
+		link = m.URL
+	}
+	body := fmt.Sprintf("%s\n%s", detail, link)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, n.endpoint, strings.NewReader(body))
 	if err != nil {
@@ -81,6 +85,9 @@ func (n *NtfyNotifier) Send(ctx context.Context, m monitor.Monitor, _ monitor.St
 	req.Header.Set("Title", title)
 	req.Header.Set("Priority", priority)
 	req.Header.Set("Tags", tags)
+	if link != "" {
+		req.Header.Set("Click", link)
+	}
 
 	resp, err := n.client.Do(req)
 	if err != nil {

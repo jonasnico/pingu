@@ -113,12 +113,18 @@ func evalRSSKeyword(res *monitor.CheckResult, body []byte, target string) {
 		return
 	}
 
-	var matchedTitles []string
+	var (
+		matchedTitles []string
+		firstLink     string
+	)
 	for _, item := range feed.Channel.Items {
 		text := item.Title + " " + item.Description
 		for _, re := range patterns {
 			if re.MatchString(text) {
 				matchedTitles = append(matchedTitles, strings.TrimSpace(item.Title))
+				if firstLink == "" {
+					firstLink = strings.TrimSpace(item.Link)
+				}
 				break
 			}
 		}
@@ -127,6 +133,7 @@ func evalRSSKeyword(res *monitor.CheckResult, body []byte, target string) {
 	if len(matchedTitles) > 0 {
 		res.OK = false
 		res.Value = fmt.Sprintf("%d match(es): %s", len(matchedTitles), matchedTitles[0])
+		res.Link = firstLink
 		return
 	}
 

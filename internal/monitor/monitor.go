@@ -43,6 +43,7 @@ type CheckResult struct {
 	StatusCode int
 	LatencyMs  int64
 	Value      string
+	Link       string
 	Error      string
 	CheckedAt  time.Time
 }

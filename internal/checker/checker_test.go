@@ -49,7 +49,7 @@ func TestCheckRSSKeyword(t *testing.T) {
 	feed := `<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0"><channel>
   <item><title>Ny navigasjon i nettleseren</title><description>Ingen match her</description></item>
-  <item><title>Gjensidige satser på Go</title><description>Utviklere på Ellingsrudåsen forteller</description></item>
+  <item><title>Gjensidige satser på Go</title><link>https://www.kode24.no/artikkel/123</link><description>Utviklere på Ellingsrudåsen forteller</description></item>
 </channel></rss>`
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -67,6 +67,9 @@ func TestCheckRSSKeyword(t *testing.T) {
 		})
 		if res.OK {
 			t.Fatalf("expected alert (OK=false) on keyword match, got value=%q", res.Value)
+		}
+		if res.Link != "https://www.kode24.no/artikkel/123" {
+			t.Fatalf("got link=%q, want article URL", res.Link)
 		}
 	})
 

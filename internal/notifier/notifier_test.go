@@ -12,11 +12,12 @@ import (
 )
 
 func TestNtfyNotifierSend(t *testing.T) {
-	var gotTitle, gotPriority, gotBody string
+	var gotTitle, gotPriority, gotClick, gotBody string
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotTitle = r.Header.Get("Title")
 		gotPriority = r.Header.Get("Priority")
+		gotClick = r.Header.Get("Click")
 		b, _ := io.ReadAll(r.Body)
 		gotBody = string(b)
 		w.WriteHeader(http.StatusOK)
@@ -30,6 +31,7 @@ func TestNtfyNotifierSend(t *testing.T) {
 	}, monitor.StateOK, monitor.CheckResult{
 		OK:    false,
 		Value: "60.16 USD (-6.48%)",
+		Link:  "https://example.com/article/42",
 	})
 	if err != nil {
 		t.Fatalf("Send returned error: %v", err)
@@ -40,7 +42,10 @@ func TestNtfyNotifierSend(t *testing.T) {
 	if gotPriority != "high" {
 		t.Fatalf("got priority %q, want high", gotPriority)
 	}
-	if !strings.Contains(gotBody, "60.16 USD (-6.48%)") {
+	if gotClick != "https://example.com/article/42" {
+		t.Fatalf("got click %q, want article link", gotClick)
+	}
+	if !strings.Contains(gotBody, "https://example.com/article/42") {
 		t.Fatalf("unexpected body: %q", gotBody)
 	}
 }
