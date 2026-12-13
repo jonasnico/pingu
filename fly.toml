@@ -1,4 +1,4 @@
-app = "pingu"
+app = "pingu-jonas"
 primary_region = "arn"
 
 [build]
