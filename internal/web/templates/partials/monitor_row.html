@@ -1,0 +1,44 @@
+{{define "monitor_rows"}}
+  {{range .}}
+    {{template "monitor_row" .}}
+  {{else}}
+    <tr><td colspan="5" class="muted">No monitors yet. Add one above to start watching.</td></tr>
+  {{end}}
+{{end}}
+
+{{define "monitor_row"}}
+<tr id="monitor-{{.ID}}">
+  <td>
+    {{if not .Enabled}}
+      <span class="badge badge-unknown">paused</span>
+    {{else if eq .LastState "ok"}}
+      <span class="badge badge-ok">ok</span>
+    {{else if eq .LastState "alert"}}
+      <span class="badge badge-alert">alert</span>
+    {{else}}
+      <span class="badge badge-unknown">pending</span>
+    {{end}}
+  </td>
+  <td>
+    <strong>{{.Name}}</strong><br>
+    <span class="muted">{{.URL}} &middot; every {{.IntervalSec}}s</span>
+  </td>
+  <td>
+    {{if .LastError}}
+      <span class="muted">{{.LastError}}</span>
+    {{else if .LastValue}}
+      {{.LastValue}} <span class="muted">({{.LastLatencyMs}}ms)</span>
+    {{else}}
+      <span class="muted">—</span>
+    {{end}}
+  </td>
+  <td class="muted">{{formatTime .LastCheckedAt}}</td>
+  <td>
+    <div class="actions">
+      <button hx-post="/monitors/{{.ID}}/check" hx-target="#monitor-{{.ID}}" hx-swap="outerHTML">Check</button>
+      <button hx-post="/monitors/{{.ID}}/toggle" hx-target="#monitor-{{.ID}}" hx-swap="outerHTML">{{if .Enabled}}Pause{{else}}Resume{{end}}</button>
+      <button hx-delete="/monitors/{{.ID}}" hx-target="#monitor-{{.ID}}" hx-swap="outerHTML" hx-confirm="Delete {{.Name}}?">Delete</button>
+    </div>
+  </td>
+</tr>
+{{end}}

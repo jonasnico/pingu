@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebWatcher</title>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
+    body { max-width: 960px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1.5rem; }
+    form.add-form { display: grid; grid-template-columns: 1fr 2fr 130px 1fr 90px auto; gap: 0.5rem; margin-bottom: 1.5rem; }
+    input, select, button { padding: 0.5rem 0.7rem; font: inherit; border-radius: 6px; border: 1px solid #8884; }
+    button { cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.65rem 0.5rem; border-bottom: 1px solid #8883; vertical-align: middle; }
+    .badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+    .badge-ok { background: #16a34a22; color: #16a34a; }
+    .badge-alert { background: #dc262622; color: #dc2626; }
+    .badge-unknown { background: #6b728022; color: #6b7280; }
+    .muted { opacity: 0.7; font-size: 0.85rem; }
+    .actions { display: flex; gap: 0.35rem; }
+    @media (max-width: 700px) { form.add-form { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>WebWatcher</h1>
+    <div class="actions" style="align-items: center;">
+      <span id="test-alert-status"></span>
+      <button hx-post="/notify/test" hx-target="#test-alert-status" hx-swap="innerHTML">Test alert</button>
+      <span class="muted">Auto-refreshes every 15s</span>
+    </div>
+  </header>
+
+  <form class="add-form"
+        hx-post="/monitors"
+        hx-target="#monitor-list"
+        hx-swap="afterbegin"
+        hx-on::after-request="if(event.detail.successful) this.reset()">
+    <input name="name" placeholder="Name" required>
+    <input name="url" type="url" placeholder="https://..." required>
+    <select name="check_type" title="Check type">
+      <option value="uptime">Uptime</option>
+      <option value="rss_keyword">RSS keywords</option>
+      <option value="price_move">Price move %</option>
+    </select>
+    <input name="target" placeholder="Keywords or % (e.g. 5)">
+    <input name="interval_sec" type="number" min="10" value="300" title="Interval in seconds">
+    <button type="submit">Add</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Status</th>
+        <th>Monitor</th>
+        <th>Result</th>
+        <th>Checked</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="monitor-list"
+           hx-get="/monitors"
+           hx-trigger="every 15s"
+           hx-swap="innerHTML">
+      {{template "monitor_rows" .}}
+    </tbody>
+  </table>
+</body>
+</html>
