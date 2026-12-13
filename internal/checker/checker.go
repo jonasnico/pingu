@@ -40,7 +40,7 @@ func (c *Checker) Check(ctx context.Context, m monitor.Monitor) monitor.CheckRes
 		res.Error = fmt.Sprintf("invalid request: %v", err)
 		return res
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; webwatcher/0.1)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 
 	resp, err := c.client.Do(req)
 	res.LatencyMs = time.Since(start).Milliseconds()

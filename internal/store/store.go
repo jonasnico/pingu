@@ -158,6 +158,12 @@ func (s *Store) RecordCheck(ctx context.Context, m monitor.Monitor, res monitor.
 	if res.OK {
 		nextState = monitor.StateOK
 	}
+	nextValue := res.Value
+	// Don't let transient fetch errors clobber the last known RSS headline or price state.
+	if res.Error != "" && m.CheckType != monitor.CheckUptime {
+		nextState = m.LastState
+		nextValue = m.LastValue
+	}
 	nextCheck := res.CheckedAt.Add(time.Duration(m.IntervalSec) * time.Second).UTC()
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -180,7 +186,7 @@ func (s *Store) RecordCheck(ctx context.Context, m monitor.Monitor, res monitor.
 		SET last_state = ?, last_value = ?, last_error = ?, last_latency_ms = ?,
 		    last_checked_at = ?, next_check_at = ?
 		WHERE id = ?`,
-		string(nextState), res.Value, res.Error, res.LatencyMs, res.CheckedAt.UTC(), nextCheck, m.ID,
+		string(nextState), nextValue, res.Error, res.LatencyMs, res.CheckedAt.UTC(), nextCheck, m.ID,
 	)
 	if err != nil {
 		return monitor.Monitor{}, err

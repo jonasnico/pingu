@@ -14,8 +14,19 @@ func TestShouldNotify(t *testing.T) {
 		nextState monitor.State
 		prevValue string
 		nextValue string
+		errMsg    string
 		want      bool
 	}{
+		{
+			name:      "rss ignores transient fetch errors like 403",
+			checkType: monitor.CheckRSSKeyword,
+			prevState: monitor.StateAlert,
+			nextState: monitor.StateAlert,
+			prevValue: "1 match(es): NAV article",
+			nextValue: "",
+			errMsg:    "unexpected status 403",
+			want:      false,
+		},
 		{
 			name:      "rss notifies on new matched headline even when already alerting",
 			checkType: monitor.CheckRSSKeyword,
@@ -61,7 +72,7 @@ func TestShouldNotify(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := shouldNotify(tt.checkType, tt.prevState, tt.nextState, tt.prevValue, tt.nextValue)
+			got := shouldNotify(tt.checkType, tt.prevState, tt.nextState, tt.prevValue, tt.nextValue, tt.errMsg)
 			if got != tt.want {
 				t.Fatalf("got %v, want %v", got, tt.want)
 			}

@@ -100,7 +100,7 @@ func (s *Scheduler) CheckMonitor(ctx context.Context, m monitor.Monitor) (monito
 		return m, err
 	}
 
-	if shouldNotify(m.CheckType, prevState, updated.LastState, prevValue, updated.LastValue) {
+	if shouldNotify(m.CheckType, prevState, updated.LastState, prevValue, updated.LastValue, res.Error) {
 		if err := s.notifier.Send(ctx, updated, prevState, res); err != nil {
 			s.logger.Error("send notification failed", "monitor_id", m.ID, "err", err)
 		}
@@ -109,7 +109,10 @@ func (s *Scheduler) CheckMonitor(ctx context.Context, m monitor.Monitor) (monito
 	return updated, nil
 }
 
-func shouldNotify(checkType monitor.CheckType, prevState, nextState monitor.State, prevValue, nextValue string) bool {
+func shouldNotify(checkType monitor.CheckType, prevState, nextState monitor.State, prevValue, nextValue, errMsg string) bool {
+	if errMsg != "" && checkType != monitor.CheckUptime {
+		return false
+	}
 	if checkType == monitor.CheckRSSKeyword {
 		return nextState == monitor.StateAlert && (prevState != monitor.StateAlert || nextValue != prevValue)
 	}
