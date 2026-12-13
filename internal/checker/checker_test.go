@@ -49,7 +49,7 @@ func TestCheckRSSKeyword(t *testing.T) {
 	feed := `<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0"><channel>
   <item><title>Ny navigasjon i nettleseren</title><description>Ingen match her</description></item>
-  <item><title>Gjensidige satser på Go</title><description>Utviklere forteller</description></item>
+  <item><title>Gjensidige satser på Go</title><description>Utviklere på Ellingsrudåsen forteller</description></item>
 </channel></rss>`
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -67,6 +67,17 @@ func TestCheckRSSKeyword(t *testing.T) {
 		})
 		if res.OK {
 			t.Fatalf("expected alert (OK=false) on keyword match, got value=%q", res.Value)
+		}
+	})
+
+	t.Run("matches norwegian unicode keyword", func(t *testing.T) {
+		res := c.Check(context.Background(), monitor.Monitor{
+			URL:       srv.URL,
+			CheckType: monitor.CheckRSSKeyword,
+			Target:    "Ellingsrudåsen",
+		})
+		if res.OK {
+			t.Fatalf("expected alert (OK=false) on Norwegian keyword match, got value=%q", res.Value)
 		}
 	})
 

@@ -101,7 +101,7 @@ func evalRSSKeyword(res *monitor.CheckResult, body []byte, target string) {
 		if kw == "" {
 			continue
 		}
-		re, err := regexp.Compile(`(?i)\b` + regexp.QuoteMeta(kw) + `\b`)
+		re, err := regexp.Compile(`(?i)(?:^|[^\p{L}\p{N}_])` + regexp.QuoteMeta(kw) + `(?:$|[^\p{L}\p{N}_])`)
 		if err != nil {
 			res.Error = fmt.Sprintf("invalid keyword %q: %v", kw, err)
 			return

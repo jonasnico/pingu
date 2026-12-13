@@ -88,12 +88,102 @@ func envOr(key, fallback string) string {
 }
 
 func defaultMonitors() []monitor.Monitor {
+	const placeKeywords = "Oppsal,Ellingsrud,Ellingsrudåsen,Karihaugen"
+
 	return []monitor.Monitor{
+		// Tech news
 		{
-			Name:        "kode24: Nav & Gjensidige",
+			Name:        "kode24: Nav",
 			URL:         "https://rss.kode24.no/",
 			CheckType:   monitor.CheckRSSKeyword,
-			Target:      "Nav,Gjensidige",
+			Target:      "Nav",
+			IntervalSec: 300,
+		},
+		{
+			Name:        "kode24: Gjensidige",
+			URL:         "https://rss.kode24.no/",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		// Local area mentions
+		{
+			Name:        "VG: Oppsal / Ellingsrud / Karihaugen",
+			URL:         "https://www.vg.no/rss/feed/",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      placeKeywords,
+			IntervalSec: 300,
+		},
+		{
+			Name:        "Dagbladet: Oppsal / Ellingsrud / Karihaugen",
+			URL:         "https://www.dagbladet.no/?lab_viewport=rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      placeKeywords,
+			IntervalSec: 300,
+		},
+		{
+			Name:        "Aftenposten: Oppsal / Ellingsrud / Karihaugen",
+			URL:         "https://www.aftenposten.no/rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      placeKeywords,
+			IntervalSec: 300,
+		},
+		{
+			Name:        "NRK Toppsaker: Oppsal / Ellingsrud / Karihaugen",
+			URL:         "https://www.nrk.no/toppsaker.rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      placeKeywords,
+			IntervalSec: 300,
+		},
+		{
+			Name:        "NRK Stor-Oslo: Oppsal / Ellingsrud / Karihaugen",
+			URL:         "https://www.nrk.no/stor-oslo/siste.rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      placeKeywords,
+			IntervalSec: 300,
+		},
+		// Gjensidige mentions
+		{
+			Name:        "VG: Gjensidige",
+			URL:         "https://www.vg.no/rss/feed/",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		{
+			Name:        "Dagbladet: Gjensidige",
+			URL:         "https://www.dagbladet.no/?lab_viewport=rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		{
+			Name:        "Aftenposten: Gjensidige",
+			URL:         "https://www.aftenposten.no/rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		{
+			Name:        "NRK Toppsaker: Gjensidige",
+			URL:         "https://www.nrk.no/toppsaker.rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		{
+			Name:        "E24: Gjensidige",
+			URL:         "https://e24.no/rss2/",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		// Markets
+		{
+			Name:        "Gjensidige (GJF.OL) ±3%",
+			URL:         "https://query1.finance.yahoo.com/v8/finance/chart/GJF.OL?interval=1d&range=1d",
+			CheckType:   monitor.CheckPriceMove,
+			Target:      "3",
 			IntervalSec: 300,
 		},
 		{

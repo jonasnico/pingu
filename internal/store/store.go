@@ -43,17 +43,31 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-// SeedDefaults inserts initial monitors if the table is currently empty.
+// SeedDefaults inserts any default monitor that hasn't been seeded before.
+// Monitors deleted by the user are remembered in seeded_defaults and won't be re-added.
 func (s *Store) SeedDefaults(ctx context.Context, defaults []monitor.Monitor) error {
-	var count int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM monitors`).Scan(&count); err != nil {
-		return err
-	}
-	if count > 0 {
-		return nil
-	}
 	for _, m := range defaults {
-		if _, err := s.CreateMonitor(ctx, m); err != nil {
+		seedKey := m.URL + "|" + m.Target
+
+		var seeded int
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM seeded_defaults WHERE url = ?`, seedKey).Scan(&seeded); err != nil {
+			return err
+		}
+		if seeded > 0 {
+			continue
+		}
+
+		var exists int
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM monitors WHERE url = ? AND target = ?`, m.URL, m.Target).Scan(&exists); err != nil {
+			return err
+		}
+		if exists == 0 {
+			if _, err := s.CreateMonitor(ctx, m); err != nil {
+				return err
+			}
+		}
+
+		if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO seeded_defaults (url) VALUES (?)`, seedKey); err != nil {
 			return err
 		}
 	}
