@@ -30,7 +30,3 @@ CREATE TABLE IF NOT EXISTS check_results (
 
 CREATE INDEX IF NOT EXISTS idx_monitors_due ON monitors(enabled, next_check_at);
 CREATE INDEX IF NOT EXISTS idx_results_monitor ON check_results(monitor_id, checked_at DESC);
-
-CREATE TABLE IF NOT EXISTS seeded_defaults (
-    url TEXT PRIMARY KEY
-);
