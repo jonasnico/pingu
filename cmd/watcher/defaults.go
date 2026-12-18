@@ -4,7 +4,10 @@ import "webwatcher/internal/monitor"
 
 const (
 	placeKeywords         = "Oppsal,Ellingsrud,Ellingsrudåsen,Karihaugen"
-	statusKeywords        = "incident,outage,degraded"
+	nsmKeywords           = "kritisk,kritiske,sårbarhet,sårbarheter,cyberangrep,cyberoperasjoner,varsel,advarsel,trussel"
+	pstKeywords           = "trussel,trusselnivå,cyber,sabotasje,angrep,advarsel,varsel,kritisk"
+	digdirKeywords        = "BankID,ID-porten,nedetid,utfall,feil,problemer,forstyrrelse"
+	vippsKeywords         = "outage,degraded,incident,down,disruption"
 	defaultPriceThreshold = "10"
 )
 
@@ -205,29 +208,37 @@ func defaultMonitors() []monitor.Monitor {
 			Target:      "Gjensidige",
 			IntervalSec: 300,
 		},
-		// Status pages
+		// Critical infrastructure & cyber warnings
 		{
-			ConfigKey:   "status-github",
-			Name:        "GitHub Status",
-			URL:         "https://www.githubstatus.com/history.rss",
+			ConfigKey:   "nsm-cyber",
+			Name:        "NSM: Cybervarsler",
+			URL:         "https://nsm.no/rss/alle-oppdateringer-fra-nsm/",
 			CheckType:   monitor.CheckRSSKeyword,
-			Target:      statusKeywords,
+			Target:      nsmKeywords,
 			IntervalSec: 300,
 		},
 		{
-			ConfigKey:   "status-flyio",
-			Name:        "Fly.io Status",
-			URL:         "https://status.flyio.net/history.rss",
+			ConfigKey:   "pst-trussel",
+			Name:        "PST: Trussel & varsel",
+			URL:         "https://www.pst.no/rss",
 			CheckType:   monitor.CheckRSSKeyword,
-			Target:      statusKeywords,
+			Target:      pstKeywords,
 			IntervalSec: 300,
 		},
 		{
-			ConfigKey:   "status-cloudflare",
-			Name:        "Cloudflare Status",
-			URL:         "https://www.cloudflarestatus.com/history.rss",
+			ConfigKey:   "digdir-bankid",
+			Name:        "Digdir: BankID / ID-porten",
+			URL:         "https://status.digdir.no/history.rss",
 			CheckType:   monitor.CheckRSSKeyword,
-			Target:      statusKeywords,
+			Target:      digdirKeywords,
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "vipps-status",
+			Name:        "Vipps Status",
+			URL:         "https://vipps.statuspage.io/history.rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      vippsKeywords,
 			IntervalSec: 300,
 		},
 		// Markets
