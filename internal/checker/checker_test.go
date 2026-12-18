@@ -98,28 +98,55 @@ func TestCheckRSSKeyword(t *testing.T) {
 
 func TestCheckPriceMove(t *testing.T) {
 	tests := []struct {
-		name   string
-		body   string
-		target string
-		wantOK bool
+		name      string
+		body      string
+		target    string
+		lastState monitor.State
+		publicURL string
+		wantOK    bool
+		wantLink  string
 	}{
 		{
-			name:   "small move is ok",
-			body:   `{"chart":{"result":[{"meta":{"currency":"USD","regularMarketPrice":127.53,"regularMarketChangePercent":1.56}}]}}`,
-			target: "5",
-			wantOK: true,
+			name:      "move under 10% is ok",
+			body:      `{"chart":{"result":[{"meta":{"symbol":"BTC-USD","currency":"USD","regularMarketPrice":45990.24,"regularMarketChangePercent":5.08}}]}}`,
+			target:    "10",
+			lastState: monitor.StateOK,
+			publicURL: "https://pingu.example.com",
+			wantOK:    true,
+			wantLink:  "https://pingu.example.com/chart/BTC-USD",
 		},
 		{
-			name:   "big drop triggers alert",
-			body:   `{"chart":{"result":[{"meta":{"currency":"USD","regularMarketPrice":60.16,"regularMarketChangePercent":-6.48}}]}}`,
-			target: "5",
-			wantOK: false,
+			name:      "big drop triggers alert",
+			body:      `{"chart":{"result":[{"meta":{"symbol":"MSTR","currency":"USD","regularMarketPrice":60.16,"regularMarketChangePercent":-11.48}}]}}`,
+			target:    "10",
+			lastState: monitor.StateOK,
+			publicURL: "https://pingu.example.com",
+			wantOK:    false,
+			wantLink:  "https://pingu.example.com/chart/MSTR",
 		},
 		{
-			name:   "big surge triggers alert",
-			body:   `{"chart":{"result":[{"meta":{"currency":"USD","regularMarketPrice":55000.0,"regularMarketChangePercent":8.2}}]}}`,
-			target: "5",
-			wantOK: false,
+			name:      "big surge triggers alert",
+			body:      `{"chart":{"result":[{"meta":{"symbol":"BTC-USD","currency":"USD","regularMarketPrice":55000.0,"regularMarketChangePercent":12.2}}]}}`,
+			target:    "10",
+			lastState: monitor.StateOK,
+			wantOK:    false,
+			wantLink:  "https://finance.yahoo.com/quote/BTC-USD/",
+		},
+		{
+			name:      "hysteresis keeps alert active while hovering near threshold",
+			body:      `{"chart":{"result":[{"meta":{"symbol":"BTC-USD","currency":"USD","regularMarketPrice":50000.0,"regularMarketChangePercent":9.2}}]}}`,
+			target:    "10",
+			lastState: monitor.StateAlert,
+			wantOK:    false,
+			wantLink:  "https://finance.yahoo.com/quote/BTC-USD/",
+		},
+		{
+			name:      "hysteresis clears alert once move drops below re-arm band",
+			body:      `{"chart":{"result":[{"meta":{"symbol":"BTC-USD","currency":"USD","regularMarketPrice":48000.0,"regularMarketChangePercent":7.5}}]}}`,
+			target:    "10",
+			lastState: monitor.StateAlert,
+			wantOK:    true,
+			wantLink:  "https://finance.yahoo.com/quote/BTC-USD/",
 		},
 	}
 
@@ -130,15 +157,29 @@ func TestCheckPriceMove(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			c := New(2 * time.Second)
+			c := New(2 * time.Second).WithPublicURL(tt.publicURL)
 			res := c.Check(context.Background(), monitor.Monitor{
 				URL:       srv.URL,
 				CheckType: monitor.CheckPriceMove,
 				Target:    tt.target,
+				LastState: tt.lastState,
 			})
 			if res.OK != tt.wantOK {
 				t.Fatalf("got OK=%v, want %v (value=%q, err=%q)", res.OK, tt.wantOK, res.Value, res.Error)
 			}
+			if res.Link != tt.wantLink {
+				t.Fatalf("got link=%q, want %q", res.Link, tt.wantLink)
+			}
 		})
+	}
+}
+
+func TestYahooSymbolFromURL(t *testing.T) {
+	got := YahooSymbolFromURL("https://query1.finance.yahoo.com/v8/finance/chart/GJF.OL?interval=1d&range=1d")
+	if got != "GJF.OL" {
+		t.Fatalf("got %q, want GJF.OL", got)
+	}
+	if sym := YahooSymbolFromURL("https://example.com/rss"); sym != "" {
+		t.Fatalf("got %q, want empty", sym)
 	}
 }

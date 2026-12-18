@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pingu</title>
-  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script src="/static/htmx.min.js"></script>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
     body { max-width: 960px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
@@ -47,7 +47,7 @@
       <option value="rss_keyword">RSS keywords</option>
       <option value="price_move">Price move %</option>
     </select>
-    <input name="target" placeholder="Keywords or % (e.g. 5)">
+    <input name="target" placeholder="Keywords or % (e.g. 10)">
     <input name="interval_sec" type="number" min="10" value="300" title="Interval in seconds">
     <button type="submit">Add</button>
   </form>

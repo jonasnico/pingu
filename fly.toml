@@ -6,6 +6,7 @@ primary_region = "fra"
 [env]
   PORT = "8080"
   DB_PATH = "/data/webwatcher.db"
+  PUBLIC_URL = "https://pingu-jonas.fly.dev"
 
 [mounts]
   source = "pingu_data"

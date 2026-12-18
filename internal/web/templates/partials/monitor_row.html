@@ -20,7 +20,12 @@
     {{end}}
   </td>
   <td>
-    <strong>{{.Name}}</strong><br>
+    {{$chart := chartPath .}}
+    {{if $chart}}
+      <a href="{{$chart}}" style="color: inherit; text-decoration: underline;"><strong>{{.Name}}</strong></a><br>
+    {{else}}
+      <strong>{{.Name}}</strong><br>
+    {{end}}
     <span class="muted">{{.URL}} &middot; every {{.IntervalSec}}s</span>
   </td>
   <td>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Symbol}} – Pingu</title>
+  <script src="/static/htmx.min.js"></script>
+  <script src="/static/lightweight-charts.js"></script>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
+    body { max-width: 900px; margin: 1.5rem auto; padding: 0 1rem; line-height: 1.5; }
+    nav { margin-bottom: 1rem; }
+    nav a { color: inherit; opacity: 0.75; text-decoration: none; font-size: 0.9rem; }
+    nav a:hover { opacity: 1; text-decoration: underline; }
+    .chart-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 0.75rem; margin-bottom: 1rem; }
+    .symbol-title { margin: 0; font-size: 1.4rem; }
+    .muted { opacity: 0.7; font-size: 0.85rem; }
+    .price-row { display: flex; align-items: baseline; gap: 0.6rem; margin-top: 0.2rem; }
+    .price-value { font-size: 1.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .badge-up { background: #16a34a22; color: #16a34a; }
+    .badge-down { background: #dc262622; color: #dc2626; }
+    .ranges { display: flex; gap: 0.4rem; }
+    .ranges button { padding: 0.4rem 0.75rem; font: inherit; font-size: 0.85rem; font-weight: 600; border-radius: 6px; border: 1px solid #8884; background: transparent; color: inherit; cursor: pointer; }
+    .ranges button.active { background: #8883; border-color: currentColor; }
+    #tv-chart { width: 100%; height: 420px; border-radius: 8px; overflow: hidden; border: 1px solid #8883; }
+    .error-box { padding: 1.25rem; border-radius: 8px; border: 1px solid #dc262655; background: #dc262614; color: #dc2626; }
+    @media (max-width: 600px) { #tv-chart { height: 340px; } }
+  </style>
+</head>
+<body>
+  <nav><a href="/">← Pingu</a></nav>
+  {{template "chart_panel" .}}
+  <script>
+    (function () {
+      let activeObserver = null;
+      let activeChart = null;
+
+      window.renderPinguChart = function () {
+        if (activeObserver) { activeObserver.disconnect(); activeObserver = null; }
+        if (activeChart) { activeChart.remove(); activeChart = null; }
+
+        const el = document.getElementById("tv-chart");
+        if (!el || !el.dataset.points || !window.LightweightCharts) return;
+
+        let points;
+        try { points = JSON.parse(el.dataset.points); } catch { return; }
+        if (!Array.isArray(points) || points.length === 0) return;
+
+        const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const isPositive = el.dataset.positive === "true";
+        const lineColor = isPositive ? "#16a34a" : "#dc2626";
+        const topColor = isPositive ? "rgba(22, 163, 74, 0.28)" : "rgba(220, 38, 38, 0.28)";
+        const bottomColor = isPositive ? "rgba(22, 163, 74, 0.0)" : "rgba(220, 38, 38, 0.0)";
+
+        const chart = LightweightCharts.createChart(el, {
+          width: el.clientWidth,
+          height: el.clientHeight,
+          layout: {
+            background: { type: "solid", color: "transparent" },
+            textColor: isDark ? "#d1d5db" : "#374151",
+            attributionLogo: false,
+          },
+          grid: {
+            vertLines: { color: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" },
+            horzLines: { color: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" },
+          },
+          timeScale: {
+            timeVisible: true,
+            secondsVisible: false,
+            borderColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.12)",
+          },
+          rightPriceScale: {
+            borderColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.12)",
+          },
+        });
+
+        const series = chart.addSeries(LightweightCharts.AreaSeries, {
+          lineColor: lineColor,
+          topColor: topColor,
+          bottomColor: bottomColor,
+          lineWidth: 2,
+        });
+        series.setData(points);
+        chart.timeScale().fitContent();
+
+        activeChart = chart;
+        if (window.ResizeObserver) {
+          activeObserver = new ResizeObserver(function () {
+            if (el.clientWidth > 0 && el.clientHeight > 0) {
+              chart.applyOptions({ width: el.clientWidth, height: el.clientHeight });
+            }
+          });
+          activeObserver.observe(el);
+        }
+      };
+
+      document.addEventListener("DOMContentLoaded", window.renderPinguChart);
+      document.addEventListener("htmx:afterSettle", window.renderPinguChart);
+    })();
+  </script>
+</body>
+</html>

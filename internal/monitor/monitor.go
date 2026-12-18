@@ -20,6 +20,7 @@ const (
 
 type Monitor struct {
 	ID            int64
+	ConfigKey     string
 	Name          string
 	URL           string
 	CheckType     CheckType

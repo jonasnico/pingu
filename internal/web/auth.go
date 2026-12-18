@@ -6,6 +6,10 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"net/http"
+	"net/url"
+	"strings"
+
+	"webwatcher/internal/checker"
 )
 
 const sessionCookieName = "webwatcher_session"
@@ -46,7 +50,11 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			target := "/login"
+			if r.Method == http.MethodGet && r.URL.RequestURI() != "/" {
+				target = "/login?next=" + url.QueryEscape(r.URL.RequestURI())
+			}
+			http.Redirect(w, r, target, http.StatusSeeOther)
 			return
 		}
 
@@ -54,12 +62,30 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+func safeNextPath(next string) string {
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.ContainsAny(next, "\\\r\n") {
+		return "/"
+	}
+	u, err := url.Parse(next)
+	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil {
+		return "/"
+	}
+	if u.Path == "/" {
+		return "/"
+	}
+	if sym, ok := strings.CutPrefix(u.Path, "/chart/"); ok && checker.IsValidSymbol(sym) {
+		return u.RequestURI()
+	}
+	return "/"
+}
+
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
+	next := safeNextPath(r.URL.Query().Get("next"))
 	if s.isAuthenticated(r) {
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
 	}
-	s.render(w, "login.html", nil)
+	s.render(w, "login.html", map[string]string{"Next": next})
 }
 
 func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
@@ -67,10 +93,11 @@ func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return
 	}
+	next := safeNextPath(r.FormValue("next"))
 	pass := r.FormValue("password")
 	if subtle.ConstantTimeCompare([]byte(pass), []byte(s.password)) != 1 {
 		w.WriteHeader(http.StatusUnauthorized)
-		s.render(w, "login.html", map[string]string{"Error": "Wrong password"})
+		s.render(w, "login.html", map[string]string{"Error": "Wrong password", "Next": next})
 		return
 	}
 
@@ -82,7 +109,7 @@ func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   60 * 60 * 24 * 30,
 	})
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
