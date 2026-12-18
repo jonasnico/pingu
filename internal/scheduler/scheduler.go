@@ -116,5 +116,8 @@ func shouldNotify(checkType monitor.CheckType, prevState, nextState monitor.Stat
 	if checkType == monitor.CheckRSSKeyword {
 		return nextState == monitor.StateAlert && (prevState != monitor.StateAlert || nextValue != prevValue)
 	}
+	if checkType == monitor.CheckPriceMove {
+		return nextState == monitor.StateAlert && prevState != monitor.StateAlert
+	}
 	return nextState != prevState && !(prevState == monitor.StateUnknown && nextState == monitor.StateOK)
 }

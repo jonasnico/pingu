@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -16,16 +17,34 @@ import (
 	"webwatcher/internal/monitor"
 )
 
-const maxBodyBytes = 2 << 20 // 2 MiB
+const (
+	UserAgent             = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+	maxBodyBytes          = 2 << 20 // 2 MiB
+	defaultPriceThreshold = 10.0
+	priceHysteresisFactor = 0.8
+)
+
+var validSymbolRe = regexp.MustCompile(`^[A-Za-z0-9._^=-]{1,20}$`)
+
+// IsValidSymbol reports whether s is a safe Yahoo Finance ticker symbol.
+func IsValidSymbol(s string) bool {
+	return validSymbolRe.MatchString(s)
+}
 
 type Checker struct {
-	client *http.Client
+	client    *http.Client
+	publicURL string
 }
 
 func New(timeout time.Duration) *Checker {
 	return &Checker{
 		client: &http.Client{Timeout: timeout},
 	}
+}
+
+func (c *Checker) WithPublicURL(publicURL string) *Checker {
+	c.publicURL = strings.TrimRight(strings.TrimSpace(publicURL), "/")
+	return c
 }
 
 func (c *Checker) Check(ctx context.Context, m monitor.Monitor) monitor.CheckResult {
@@ -40,7 +59,7 @@ func (c *Checker) Check(ctx context.Context, m monitor.Monitor) monitor.CheckRes
 		res.Error = fmt.Sprintf("invalid request: %v", err)
 		return res
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+	req.Header.Set("User-Agent", UserAgent)
 
 	resp, err := c.client.Do(req)
 	res.LatencyMs = time.Since(start).Milliseconds()
@@ -70,7 +89,7 @@ func (c *Checker) Check(ctx context.Context, m monitor.Monitor) monitor.CheckRes
 	case monitor.CheckRSSKeyword:
 		evalRSSKeyword(&res, body, m.Target)
 	case monitor.CheckPriceMove:
-		evalPriceMove(&res, body, m.Target)
+		c.evalPriceMove(&res, m, body)
 	default:
 		res.Error = fmt.Sprintf("unsupported check type: %s", m.CheckType)
 	}
@@ -141,41 +160,108 @@ func evalRSSKeyword(res *monitor.CheckResult, body []byte, target string) {
 	res.Value = fmt.Sprintf("No matches (%d items)", len(feed.Channel.Items))
 }
 
+type YahooMeta struct {
+	Symbol                     string  `json:"symbol"`
+	ShortName                  string  `json:"shortName"`
+	LongName                   string  `json:"longName"`
+	Currency                   string  `json:"currency"`
+	RegularMarketPrice         float64 `json:"regularMarketPrice"`
+	RegularMarketChangePercent float64 `json:"regularMarketChangePercent"`
+	ChartPreviousClose         float64 `json:"chartPreviousClose"`
+}
+
+func (m YahooMeta) DayChangePercent() float64 {
+	if m.RegularMarketChangePercent != 0 {
+		return m.RegularMarketChangePercent
+	}
+	if m.ChartPreviousClose > 0 && m.RegularMarketPrice > 0 {
+		return ((m.RegularMarketPrice - m.ChartPreviousClose) / m.ChartPreviousClose) * 100
+	}
+	return 0
+}
+
+type YahooChartResult struct {
+	Meta       YahooMeta `json:"meta"`
+	Timestamp  []int64   `json:"timestamp"`
+	Indicators struct {
+		Quote []struct {
+			Close []*float64 `json:"close"`
+		} `json:"quote"`
+	} `json:"indicators"`
+}
+
 type yahooChartResponse struct {
 	Chart struct {
-		Result []struct {
-			Meta struct {
-				Currency                   string  `json:"currency"`
-				RegularMarketPrice         float64 `json:"regularMarketPrice"`
-				RegularMarketChangePercent float64 `json:"regularMarketChangePercent"`
-				ChartPreviousClose         float64 `json:"chartPreviousClose"`
-			} `json:"meta"`
-		} `json:"result"`
+		Result []YahooChartResult `json:"result"`
 	} `json:"chart"`
 }
 
-func evalPriceMove(res *monitor.CheckResult, body []byte, target string) {
-	threshold, err := strconv.ParseFloat(strings.TrimSpace(target), 64)
-	if err != nil || threshold <= 0 {
-		threshold = 5.0
-	}
-
+func ParseYahooChart(body []byte) (YahooChartResult, error) {
 	var data yahooChartResponse
 	if err := json.Unmarshal(body, &data); err != nil {
-		res.Error = fmt.Sprintf("parse price json: %v", err)
-		return
+		return YahooChartResult{}, fmt.Errorf("parse price json: %w", err)
 	}
 	if len(data.Chart.Result) == 0 {
-		res.Error = "empty price response"
+		return YahooChartResult{}, fmt.Errorf("empty price response")
+	}
+	return data.Chart.Result[0], nil
+}
+
+func (c *Checker) evalPriceMove(res *monitor.CheckResult, m monitor.Monitor, body []byte) {
+	threshold, err := strconv.ParseFloat(strings.TrimSpace(m.Target), 64)
+	if err != nil || threshold <= 0 {
+		threshold = defaultPriceThreshold
+	}
+
+	chartRes, err := ParseYahooChart(body)
+	if err != nil {
+		res.Error = err.Error()
 		return
 	}
 
-	meta := data.Chart.Result[0].Meta
-	changePct := meta.RegularMarketChangePercent
-	if changePct == 0 && meta.ChartPreviousClose > 0 && meta.RegularMarketPrice > 0 {
-		changePct = ((meta.RegularMarketPrice - meta.ChartPreviousClose) / meta.ChartPreviousClose) * 100
-	}
+	meta := chartRes.Meta
+	changePct := meta.DayChangePercent()
 
 	res.Value = fmt.Sprintf("%.2f %s (%+.2f%%)", meta.RegularMarketPrice, meta.Currency, changePct)
-	res.OK = math.Abs(changePct) < threshold
+
+	absChange := math.Abs(changePct)
+	if m.LastState == monitor.StateAlert {
+		res.OK = absChange < threshold*priceHysteresisFactor
+	} else {
+		res.OK = absChange < threshold
+	}
+
+	symbol := strings.TrimSpace(meta.Symbol)
+	if symbol == "" {
+		symbol = YahooSymbolFromURL(m.URL)
+	}
+	if symbol != "" && validSymbolRe.MatchString(symbol) {
+		if c.publicURL != "" {
+			res.Link = c.publicURL + "/chart/" + url.PathEscape(symbol)
+		} else {
+			res.Link = "https://finance.yahoo.com/quote/" + url.PathEscape(symbol) + "/"
+		}
+	}
+}
+
+// YahooSymbolFromURL extracts the ticker symbol from a Yahoo Finance chart API URL.
+func YahooSymbolFromURL(rawURL string) string {
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	const marker = "/finance/chart/"
+	idx := strings.Index(parsed.Path, marker)
+	if idx == -1 {
+		return ""
+	}
+	rest := parsed.Path[idx+len(marker):]
+	if slash := strings.IndexByte(rest, '/'); slash != -1 {
+		rest = rest[:slash]
+	}
+	sym, err := url.PathUnescape(rest)
+	if err != nil || !validSymbolRe.MatchString(sym) {
+		return ""
+	}
+	return sym
 }

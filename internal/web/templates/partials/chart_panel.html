@@ -1,0 +1,31 @@
+{{define "chart_panel"}}
+<section id="chart-panel">
+  <div class="chart-header">
+    <div>
+      <h1 class="symbol-title">{{.Name}} <span class="muted">{{.Symbol}}</span></h1>
+      {{if .Price}}
+      <div class="price-row">
+        <span class="price-value">{{.Price}}</span>
+        <span class="muted">{{.Currency}}</span>
+        <span class="badge {{if .IsPositive}}badge-up{{else}}badge-down{{end}}">{{.ChangePct}}</span>
+      </div>
+      {{end}}
+    </div>
+    <div class="ranges">
+      {{range .Ranges}}
+      <button type="button"
+              class="{{if eq .Key $.Range}}active{{end}}"
+              hx-get="/chart/{{$.Symbol}}?range={{.Key}}"
+              hx-target="#chart-panel"
+              hx-swap="outerHTML">{{.Label}}</button>
+      {{end}}
+    </div>
+  </div>
+
+  {{if .Error}}
+    <div class="error-box">{{.Error}}</div>
+  {{else}}
+    <div id="tv-chart" data-points="{{.PointsJSON}}" data-positive="{{.IsPositive}}"></div>
+  {{end}}
+</section>
+{{end}}

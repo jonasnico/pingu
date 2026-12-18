@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"webwatcher/internal/checker"
-	"webwatcher/internal/monitor"
 	"webwatcher/internal/notifier"
 	"webwatcher/internal/scheduler"
 	"webwatcher/internal/store"
@@ -23,6 +22,7 @@ func main() {
 
 	port := envOr("PORT", "8080")
 	dbPath := envOr("DB_PATH", "webwatcher.db")
+	publicURL := os.Getenv("PUBLIC_URL")
 
 	st, err := store.Open(dbPath)
 	if err != nil {
@@ -31,12 +31,12 @@ func main() {
 	}
 	defer st.Close()
 
-	if err := st.SeedDefaults(context.Background(), defaultMonitors()); err != nil {
-		logger.Error("failed to seed default monitors", "err", err)
+	if err := st.SyncDefaults(context.Background(), defaultMonitors()); err != nil {
+		logger.Error("failed to sync default monitors", "err", err)
 		os.Exit(1)
 	}
 
-	ch := checker.New(10 * time.Second)
+	ch := checker.New(10 * time.Second).WithPublicURL(publicURL)
 	var notif notifier.Notifier = notifier.NewLogNotifier(logger)
 	if ntfyTopic := os.Getenv("NTFY_TOPIC"); ntfyTopic != "" {
 		notif = notifier.NewMultiNotifier(notif, notifier.NewNtfyNotifier(ntfyTopic))
@@ -85,127 +85,4 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
-}
-
-func defaultMonitors() []monitor.Monitor {
-	const placeKeywords = "Oppsal,Ellingsrud,Ellingsrudåsen,Karihaugen"
-
-	return []monitor.Monitor{
-		// Tech news
-		{
-			Name:        "kode24: Nav",
-			URL:         "https://rss.kode24.no/",
-			CheckType:   monitor.CheckRSSKeyword,
-			Target:      "Nav",
-			IntervalSec: 300,
-		},
-		{
-			Name:        "kode24: Gjensidige",
-			URL:         "https://rss.kode24.no/",
-			CheckType:   monitor.CheckRSSKeyword,
-			Target:      "Gjensidige",
-			IntervalSec: 300,
-		},
-		// Local area mentions
-		{
-			Name:        "VG: Oppsal / Ellingsrud / Karihaugen",
-			URL:         "https://www.vg.no/rss/feed/",
-			CheckType:   monitor.CheckRSSKeyword,
-			Target:      placeKeywords,
-			IntervalSec: 300,
-		},
-		{
-			Name:        "Dagbladet: Oppsal / Ellingsrud / Karihaugen",
-			URL:         "https://www.dagbladet.no/?lab_viewport=rss",
-			CheckType:   monitor.CheckRSSKeyword,
-			Target:      placeKeywords,
-			IntervalSec: 300,
-		},
-		{
-			Name:        "Aftenposten: Oppsal / Ellingsrud / Karihaugen",
-			URL:         "https://www.aftenposten.no/rss",
-			CheckType:   monitor.CheckRSSKeyword,
-			Target:      placeKeywords,
-			IntervalSec: 300,
-		},
-		{
-			Name:        "NRK Toppsaker: Oppsal / Ellingsrud / Karihaugen",
-			URL:         "https://www.nrk.no/toppsaker.rss",
-			CheckType:   monitor.CheckRSSKeyword,
-			Target:      placeKeywords,
-			IntervalSec: 300,
-		},
-		{
-			Name:        "NRK Stor-Oslo: Oppsal / Ellingsrud / Karihaugen",
-			URL:         "https://www.nrk.no/stor-oslo/siste.rss",
-			CheckType:   monitor.CheckRSSKeyword,
-			Target:      placeKeywords,
-			IntervalSec: 300,
-		},
-		// Gjensidige mentions
-		{
-			Name:        "VG: Gjensidige",
-			URL:         "https://www.vg.no/rss/feed/",
-			CheckType:   monitor.CheckRSSKeyword,
-			Target:      "Gjensidige",
-			IntervalSec: 300,
-		},
-		{
-			Name:        "Dagbladet: Gjensidige",
-			URL:         "https://www.dagbladet.no/?lab_viewport=rss",
-			CheckType:   monitor.CheckRSSKeyword,
-			Target:      "Gjensidige",
-			IntervalSec: 300,
-		},
-		{
-			Name:        "Aftenposten: Gjensidige",
-			URL:         "https://www.aftenposten.no/rss",
-			CheckType:   monitor.CheckRSSKeyword,
-			Target:      "Gjensidige",
-			IntervalSec: 300,
-		},
-		{
-			Name:        "NRK Toppsaker: Gjensidige",
-			URL:         "https://www.nrk.no/toppsaker.rss",
-			CheckType:   monitor.CheckRSSKeyword,
-			Target:      "Gjensidige",
-			IntervalSec: 300,
-		},
-		{
-			Name:        "E24: Gjensidige",
-			URL:         "https://e24.no/rss2/",
-			CheckType:   monitor.CheckRSSKeyword,
-			Target:      "Gjensidige",
-			IntervalSec: 300,
-		},
-		// Markets
-		{
-			Name:        "Gjensidige (GJF.OL) ±3%",
-			URL:         "https://query1.finance.yahoo.com/v8/finance/chart/GJF.OL?interval=1d&range=1d",
-			CheckType:   monitor.CheckPriceMove,
-			Target:      "3",
-			IntervalSec: 300,
-		},
-		{
-			Name:        "Bitcoin (BTC-USD) ±5%",
-			URL:         "https://query1.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=1d&range=1d",
-			CheckType:   monitor.CheckPriceMove,
-			Target:      "5",
-			IntervalSec: 300,
-		},
-		{
-			Name:        "Strategy (MSTR) ±5%",
-			URL:         "https://query1.finance.yahoo.com/v8/finance/chart/MSTR?interval=1d&range=1d",
-			CheckType:   monitor.CheckPriceMove,
-			Target:      "5",
-			IntervalSec: 300,
-		},
-		{
-			Name:        "Nvidia (NVDA) ±5%",
-			URL:         "https://query1.finance.yahoo.com/v8/finance/chart/NVDA?interval=1d&range=1d",
-			CheckType:   monitor.CheckPriceMove,
-			Target:      "5",
-			IntervalSec: 300,
-		},
-	}
 }

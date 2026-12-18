@@ -4,6 +4,7 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -11,22 +12,25 @@ import (
 	"strings"
 	"time"
 
+	"webwatcher/internal/checker"
 	"webwatcher/internal/monitor"
 	"webwatcher/internal/notifier"
 	"webwatcher/internal/scheduler"
 	"webwatcher/internal/store"
 )
 
-//go:embed templates/*.html templates/partials/*.html
-var templateFS embed.FS
+//go:embed templates/*.html templates/partials/*.html static/*
+var assetFS embed.FS
 
 type Server struct {
-	store     *store.Store
-	scheduler *scheduler.Scheduler
-	notifier  notifier.Notifier
-	password  string
-	logger    *slog.Logger
-	tmpl      *template.Template
+	store        *store.Store
+	scheduler    *scheduler.Scheduler
+	notifier     notifier.Notifier
+	password     string
+	logger       *slog.Logger
+	tmpl         *template.Template
+	httpClient   *http.Client
+	chartBaseURL string
 }
 
 func NewServer(st *store.Store, sched *scheduler.Scheduler, notif notifier.Notifier, password string, logger *slog.Logger) (*Server, error) {
@@ -37,29 +41,47 @@ func NewServer(st *store.Store, sched *scheduler.Scheduler, notif notifier.Notif
 			}
 			return t.Local().Format("15:04:05")
 		},
+		"chartPath": func(m monitor.Monitor) string {
+			if m.CheckType != monitor.CheckPriceMove {
+				return ""
+			}
+			sym := checker.YahooSymbolFromURL(m.URL)
+			if sym == "" {
+				return ""
+			}
+			return "/chart/" + url.PathEscape(sym)
+		},
 	}
 
-	tmpl, err := template.New("").Funcs(funcs).ParseFS(templateFS, "templates/*.html", "templates/partials/*.html")
+	tmpl, err := template.New("").Funcs(funcs).ParseFS(assetFS, "templates/*.html", "templates/partials/*.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse templates: %w", err)
 	}
 
 	return &Server{
-		store:     st,
-		scheduler: sched,
-		notifier:  notif,
-		password:  password,
-		logger:    logger,
-		tmpl:      tmpl,
+		store:      st,
+		scheduler:  sched,
+		notifier:   notif,
+		password:   password,
+		logger:     logger,
+		tmpl:       tmpl,
+		httpClient: &http.Client{Timeout: 10 * time.Second},
 	}, nil
 }
 
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
+	staticSub, _ := fs.Sub(assetFS, "static")
+	staticHandler := http.StripPrefix("/static/", http.FileServer(http.FS(staticSub)))
+	mux.Handle("GET /static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		staticHandler.ServeHTTP(w, r)
+	}))
 	mux.HandleFunc("GET /login", s.handleLoginPage)
 	mux.HandleFunc("POST /login", s.handleLoginSubmit)
 	mux.HandleFunc("POST /logout", s.handleLogout)
 	mux.HandleFunc("GET /{$}", s.handleIndex)
+	mux.HandleFunc("GET /chart/{symbol}", s.handleChart)
 	mux.HandleFunc("GET /monitors", s.handleListRows)
 	mux.HandleFunc("POST /monitors", s.handleCreate)
 	mux.HandleFunc("POST /monitors/{id}/check", s.handleCheckNow)

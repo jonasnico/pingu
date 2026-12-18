@@ -35,43 +35,137 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("run migrations: %w", err)
 	}
+	if err := ensureConfigKeyColumn(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("ensure config_key column: %w", err)
+	}
 
 	return &Store{db: db}, nil
+}
+
+func ensureConfigKeyColumn(db *sql.DB) error {
+	rows, err := db.Query(`PRAGMA table_info(monitors)`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			cid        int
+			name, typ  string
+			notNull    int
+			dfltValue  sql.NullString
+			primaryKey int
+		)
+		if err := rows.Scan(&cid, &name, &typ, &notNull, &dfltValue, &primaryKey); err != nil {
+			return err
+		}
+		if name == "config_key" {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	_, err = db.Exec(`ALTER TABLE monitors ADD COLUMN config_key TEXT NOT NULL DEFAULT ''`)
+	return err
 }
 
 func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-// SeedDefaults inserts any default monitor that hasn't been seeded before.
-// Monitors deleted by the user are remembered in seeded_defaults and won't be re-added.
-func (s *Store) SeedDefaults(ctx context.Context, defaults []monitor.Monitor) error {
-	for _, m := range defaults {
-		seedKey := m.URL + "|" + m.Target
+// SyncDefaults reconciles code-managed monitors (from defaults.go) into SQLite.
+// Existing code-managed monitors are updated in place, removed defaults are deleted,
+// and custom UI-created monitors (config_key = '') are left untouched.
+func (s *Store) SyncDefaults(ctx context.Context, defaults []monitor.Monitor) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 
-		var seeded int
-		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM seeded_defaults WHERE url = ?`, seedKey).Scan(&seeded); err != nil {
+	now := time.Now().UTC()
+	activeKeys := make(map[string]struct{}, len(defaults))
+
+	for _, m := range defaults {
+		if m.ConfigKey == "" {
+			continue
+		}
+		activeKeys[m.ConfigKey] = struct{}{}
+		if m.CheckType == "" {
+			m.CheckType = monitor.CheckUptime
+		}
+		if m.IntervalSec < 10 {
+			m.IntervalSec = 60
+		}
+
+		var existingID int64
+		err := tx.QueryRowContext(ctx, `SELECT id FROM monitors WHERE config_key = ?`, m.ConfigKey).Scan(&existingID)
+		if err == sql.ErrNoRows {
+			// Adopt a legacy default monitor from before config_key existed (only if it was seeded).
+			err = tx.QueryRowContext(ctx, `
+				SELECT id FROM monitors
+				WHERE config_key = ''
+				  AND url = ?
+				  AND (target = ? OR check_type = 'price_move')
+				  AND EXISTS (SELECT 1 FROM seeded_defaults WHERE url = monitors.url || '|' || monitors.target)
+				LIMIT 1`, m.URL, m.Target).Scan(&existingID)
+		}
+		if err != nil && err != sql.ErrNoRows {
 			return err
 		}
-		if seeded > 0 {
+
+		if err == nil {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE monitors
+				SET config_key = ?, name = ?, url = ?, check_type = ?, target = ?, interval_sec = ?,
+				    last_state = CASE WHEN target != ? THEN 'unknown' ELSE last_state END
+				WHERE id = ?`,
+				m.ConfigKey, m.Name, m.URL, string(m.CheckType), m.Target, m.IntervalSec, m.Target, existingID,
+			); err != nil {
+				return err
+			}
 			continue
 		}
 
-		var exists int
-		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM monitors WHERE url = ? AND target = ?`, m.URL, m.Target).Scan(&exists); err != nil {
-			return err
-		}
-		if exists == 0 {
-			if _, err := s.CreateMonitor(ctx, m); err != nil {
-				return err
-			}
-		}
-
-		if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO seeded_defaults (url) VALUES (?)`, seedKey); err != nil {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO monitors (config_key, name, url, check_type, selector, target, interval_sec, enabled, next_check_at, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+			m.ConfigKey, m.Name, m.URL, string(m.CheckType), m.Selector, m.Target, m.IntervalSec, now, now,
+		); err != nil {
 			return err
 		}
 	}
-	return nil
+
+	rows, err := tx.QueryContext(ctx, `SELECT id, config_key FROM monitors WHERE config_key != ''`)
+	if err != nil {
+		return err
+	}
+	var staleIDs []int64
+	for rows.Next() {
+		var id int64
+		var key string
+		if err := rows.Scan(&id, &key); err != nil {
+			rows.Close()
+			return err
+		}
+		if _, ok := activeKeys[key]; !ok {
+			staleIDs = append(staleIDs, id)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range staleIDs {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM monitors WHERE id = ?`, id); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
 }
 
 func (s *Store) CreateMonitor(ctx context.Context, m monitor.Monitor) (monitor.Monitor, error) {

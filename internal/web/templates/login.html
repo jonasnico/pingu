@@ -18,6 +18,7 @@
   <p style="margin-top: 0; opacity: 0.7; font-size: 0.9rem;">Toot toot! Sign in to check your watches.</p>
   {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
   <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{.Next}}">
     <input name="password" type="password" placeholder="Password" autocomplete="current-password" autofocus required>
     <button type="submit">Sign in</button>
   </form>

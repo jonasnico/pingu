@@ -1,5 +1,6 @@
 CREATE TABLE IF NOT EXISTS monitors (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    config_key      TEXT NOT NULL DEFAULT '',
     name            TEXT NOT NULL,
     url             TEXT NOT NULL,
     check_type      TEXT NOT NULL DEFAULT 'uptime',

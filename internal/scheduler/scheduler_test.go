@@ -55,11 +55,25 @@ func TestShouldNotify(t *testing.T) {
 			want:      false,
 		},
 		{
-			name:      "price move notifies on recovery",
+			name:      "price move does not notify on recovery (no all clear)",
 			checkType: monitor.CheckPriceMove,
 			prevState: monitor.StateAlert,
 			nextState: monitor.StateOK,
+			want:      false,
+		},
+		{
+			name:      "price move notifies on pump or dump transition",
+			checkType: monitor.CheckPriceMove,
+			prevState: monitor.StateOK,
+			nextState: monitor.StateAlert,
 			want:      true,
+		},
+		{
+			name:      "price move does not repeat while already alerting",
+			checkType: monitor.CheckPriceMove,
+			prevState: monitor.StateAlert,
+			nextState: monitor.StateAlert,
+			want:      false,
 		},
 		{
 			name:      "uptime stays quiet on initial ok",
