@@ -6,4 +6,4 @@
 APP_PASSWORD=secret NTFY_TOPIC=your-topic go run ./cmd/watcher
 ```
 
-Open `http://localhost:8080`, add a watch, and let Pingu do the checking.
+Open `http://localhost:8080`, add a watch, and let Pingu ping you.
