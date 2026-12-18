@@ -4,6 +4,7 @@ import "webwatcher/internal/monitor"
 
 const (
 	placeKeywords         = "Oppsal,Ellingsrud,Ellingsrudåsen,Karihaugen"
+	statusKeywords        = "incident,outage,degraded"
 	defaultPriceThreshold = "10"
 )
 
@@ -22,6 +23,30 @@ func defaultMonitors() []monitor.Monitor {
 			ConfigKey:   "kode24-gjensidige",
 			Name:        "kode24: Gjensidige",
 			URL:         "https://rss.kode24.no/",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "digi-nav",
+			Name:        "Digi.no: Nav",
+			URL:         "https://www.digi.no/rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Nav",
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "digi-gjensidige",
+			Name:        "Digi.no: Gjensidige",
+			URL:         "https://www.digi.no/rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "tu-gjensidige",
+			Name:        "TU: Gjensidige",
+			URL:         "https://www.tu.no/rss",
 			CheckType:   monitor.CheckRSSKeyword,
 			Target:      "Gjensidige",
 			IntervalSec: 300,
@@ -67,6 +92,46 @@ func defaultMonitors() []monitor.Monitor {
 			Target:      placeKeywords,
 			IntervalSec: 300,
 		},
+		{
+			ConfigKey:   "ao-local",
+			Name:        "Avisa Oslo: Oppsal / Ellingsrud / Karihaugen",
+			URL:         "https://www.ao.no/service/rich-rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      placeKeywords,
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "noblad-local",
+			Name:        "Nordstrands Blad: Oppsal / Ellingsrud / Karihaugen",
+			URL:         "https://www.noblad.no/service/rich-rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      placeKeywords,
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "dagsavisen-local",
+			Name:        "Dagsavisen: Oppsal / Ellingsrud / Karihaugen",
+			URL:         "https://www.dagsavisen.no/rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      placeKeywords,
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "nettavisen-local",
+			Name:        "Nettavisen: Oppsal / Ellingsrud / Karihaugen",
+			URL:         "https://www.nettavisen.no/service/rich-rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      placeKeywords,
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "tv2-local",
+			Name:        "TV 2: Oppsal / Ellingsrud / Karihaugen",
+			URL:         "https://www.tv2.no/rss/nyheter",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      placeKeywords,
+			IntervalSec: 300,
+		},
 		// Gjensidige mentions
 		{
 			ConfigKey:   "vg-gjensidige",
@@ -106,6 +171,63 @@ func defaultMonitors() []monitor.Monitor {
 			URL:         "https://e24.no/rss2/",
 			CheckType:   monitor.CheckRSSKeyword,
 			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "dn-gjensidige",
+			Name:        "DN: Gjensidige",
+			URL:         "https://services.dn.no/api/feed/rss/",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "nettavisen-gjensidige",
+			Name:        "Nettavisen: Gjensidige",
+			URL:         "https://www.nettavisen.no/service/rich-rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "tv2-gjensidige",
+			Name:        "TV 2: Gjensidige",
+			URL:         "https://www.tv2.no/rss/nyheter",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "dagsavisen-gjensidige",
+			Name:        "Dagsavisen: Gjensidige",
+			URL:         "https://www.dagsavisen.no/rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      "Gjensidige",
+			IntervalSec: 300,
+		},
+		// Status pages
+		{
+			ConfigKey:   "status-github",
+			Name:        "GitHub Status",
+			URL:         "https://www.githubstatus.com/history.rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      statusKeywords,
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "status-flyio",
+			Name:        "Fly.io Status",
+			URL:         "https://status.flyio.net/history.rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      statusKeywords,
+			IntervalSec: 300,
+		},
+		{
+			ConfigKey:   "status-cloudflare",
+			Name:        "Cloudflare Status",
+			URL:         "https://www.cloudflarestatus.com/history.rss",
+			CheckType:   monitor.CheckRSSKeyword,
+			Target:      statusKeywords,
 			IntervalSec: 300,
 		},
 		// Markets
