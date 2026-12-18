@@ -15,6 +15,9 @@ import (
 //go:embed migrations/001_init.sql
 var initSQL string
 
+const monitorColumns = `id, name, url, check_type, selector, target, interval_sec, enabled,
+	last_state, last_value, last_error, last_latency_ms, last_checked_at, next_check_at, created_at`
+
 type Store struct {
 	db *sql.DB
 }
@@ -103,16 +106,6 @@ func (s *Store) SyncDefaults(ctx context.Context, defaults []monitor.Monitor) er
 
 		var existingID int64
 		err := tx.QueryRowContext(ctx, `SELECT id FROM monitors WHERE config_key = ?`, m.ConfigKey).Scan(&existingID)
-		if err == sql.ErrNoRows {
-			// Adopt a legacy default monitor from before config_key existed (only if it was seeded).
-			err = tx.QueryRowContext(ctx, `
-				SELECT id FROM monitors
-				WHERE config_key = ''
-				  AND url = ?
-				  AND (target = ? OR check_type = 'price_move')
-				  AND EXISTS (SELECT 1 FROM seeded_defaults WHERE url = monitors.url || '|' || monitors.target)
-				LIMIT 1`, m.URL, m.Target).Scan(&existingID)
-		}
 		if err != nil && err != sql.ErrNoRows {
 			return err
 		}
@@ -120,10 +113,10 @@ func (s *Store) SyncDefaults(ctx context.Context, defaults []monitor.Monitor) er
 		if err == nil {
 			if _, err := tx.ExecContext(ctx, `
 				UPDATE monitors
-				SET config_key = ?, name = ?, url = ?, check_type = ?, target = ?, interval_sec = ?,
+				SET name = ?, url = ?, check_type = ?, target = ?, interval_sec = ?,
 				    last_state = CASE WHEN target != ? THEN 'unknown' ELSE last_state END
 				WHERE id = ?`,
-				m.ConfigKey, m.Name, m.URL, string(m.CheckType), m.Target, m.IntervalSec, m.Target, existingID,
+				m.Name, m.URL, string(m.CheckType), m.Target, m.IntervalSec, m.Target, existingID,
 			); err != nil {
 				return err
 			}
@@ -193,41 +186,20 @@ func (s *Store) CreateMonitor(ctx context.Context, m monitor.Monitor) (monitor.M
 }
 
 func (s *Store) GetMonitor(ctx context.Context, id int64) (monitor.Monitor, error) {
-	row := s.db.QueryRowContext(ctx, `
-		SELECT id, name, url, check_type, selector, target, interval_sec, enabled,
-		       last_state, last_value, last_error, last_latency_ms, last_checked_at, next_check_at, created_at
-		FROM monitors WHERE id = ?`, id)
+	row := s.db.QueryRowContext(ctx, `SELECT `+monitorColumns+` FROM monitors WHERE id = ?`, id)
 	return scanMonitor(row)
 }
 
 func (s *Store) ListMonitors(ctx context.Context) ([]monitor.Monitor, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, name, url, check_type, selector, target, interval_sec, enabled,
-		       last_state, last_value, last_error, last_latency_ms, last_checked_at, next_check_at, created_at
-		FROM monitors ORDER BY id DESC`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []monitor.Monitor
-	for rows.Next() {
-		m, err := scanMonitor(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, m)
-	}
-	return out, rows.Err()
+	return s.queryMonitors(ctx, `SELECT `+monitorColumns+` FROM monitors ORDER BY id DESC`)
 }
 
 func (s *Store) DueMonitors(ctx context.Context, now time.Time) ([]monitor.Monitor, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, name, url, check_type, selector, target, interval_sec, enabled,
-		       last_state, last_value, last_error, last_latency_ms, last_checked_at, next_check_at, created_at
-		FROM monitors
-		WHERE enabled = 1 AND next_check_at <= ?
-		ORDER BY next_check_at ASC`, now.UTC())
+	return s.queryMonitors(ctx, `SELECT `+monitorColumns+` FROM monitors WHERE enabled = 1 AND next_check_at <= ? ORDER BY next_check_at ASC`, now.UTC())
+}
+
+func (s *Store) queryMonitors(ctx context.Context, query string, args ...any) ([]monitor.Monitor, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
